@@ -21,6 +21,9 @@ class Command(BaseCommand):
             )
             if role == 'Student':
                 user.student_id = 'DEMO000001'
+            if role == 'Admin':
+                # Full access to /admin/, as the Admin role requires
+                user.is_staff = user.is_superuser = True
             user.set_password(password)
             user.save()
             user.groups.set([group])

@@ -37,3 +37,8 @@ class AuthTests(TestCase):
         user = get_user_model().objects.get(username='newbie')
         self.assertEqual((user.student_id, user.faculty, user.role), ('S1', 'IT', 'Student'))
         self.assertTrue(self.client.login(username='newbie', password='a-Long-pass-99'))
+
+    def test_dashboard_widget_depends_on_role(self):
+        for role, widget in (('Student', 'My Requests'), ('Lecturer', 'Review Queue'), ('Admin', 'User Controls')):
+            self.client.force_login(self.user(role.lower(), role))
+            self.assertContains(self.client.get('/dashboard/'), widget)

@@ -2,5 +2,25 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <h1 class="h3">Dashboard</h1>
-<p>Signed in as <strong>{{ user.username }}</strong>.</p>
+<p>Signed in as <strong>{{ user.username }}</strong> ({{ role|default:"no role assigned" }}).</p>
+<div class="card">
+    {% if role == 'Student' %}
+    <div class="card-header">My Requests</div>
+    <div class="card-body">Your internship requests will appear here.</div>
+    {% elif role == 'Lecturer' %}
+    <div class="card-header">Review Queue</div>
+    <div class="card-body">Requests waiting for review will appear here.</div>
+    {% elif role == 'Admin' %}
+    <div class="card-header">User Controls</div>
+    <div class="card-body">
+        <p>{{ user_count }} registered user{{ user_count|pluralize }}</p>
+        {% if user.is_staff %}
+        <a class="btn btn-primary" href="{% url 'admin:accounts_customuser_changelist' %}">Manage users</a>
+        <a class="btn btn-outline-primary" href="{% url 'admin:auth_group_changelist' %}">Manage roles</a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="card-body">Ask an administrator to assign you a role.</div>
+    {% endif %}
+</div>
 {% endblock %}

@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 
 from .forms import RegistrationForm
+from .models import CustomUser
 
 
 def register(request):
@@ -43,7 +44,11 @@ def user_logout(request):
 
 @login_required
 def dashboard(request):
-    return render(request, 'accounts/dashboard.html', {'user': request.user})
+    role = request.user.role
+    context = {'role': role}
+    if role == 'Admin':
+        context['user_count'] = CustomUser.objects.count()
+    return render(request, 'accounts/dashboard.html', context)
 
 
 @login_required
