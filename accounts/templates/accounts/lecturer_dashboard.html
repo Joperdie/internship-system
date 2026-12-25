@@ -2,5 +2,9 @@
 {% block title %}Lecturer dashboard{% endblock %}
 {% block content %}
 <h1 class="h3">Lecturer dashboard</h1>
+<div class="card mb-3">
+    <div class="card-header">Review Queue</div>
+    {% include 'internships/_requests.html' with can_decide=True %}
+</div>
 <p>Only members of the Lecturer group and superusers can see this page.</p>
 {% endblock %}

@@ -6,6 +6,8 @@ from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 
+from internships.models import InternshipRequest
+
 from .forms import RegistrationForm
 from .models import CustomUser
 
@@ -46,7 +48,12 @@ def user_logout(request):
 def dashboard(request):
     role = request.user.role
     context = {'role': role}
-    if role == 'Admin':
+    requests = InternshipRequest.objects.select_related('student')
+    if role == 'Student':
+        context['requests'] = requests.filter(student=request.user)
+    elif role == 'Lecturer':
+        context['requests'] = requests.filter(status='PENDING')
+    elif role == 'Admin':
         context['user_count'] = CustomUser.objects.count()
     return render(request, 'accounts/dashboard.html', context)
 
@@ -56,7 +63,8 @@ def lecturer_dashboard(request):
     # Check if user belongs to 'Lecturer' group or is superuser
     if not (request.user.groups.filter(name='Lecturer').exists() or request.user.is_superuser):
         raise PermissionDenied  # Triggers 403 Forbidden Response
-    return render(request, 'accounts/lecturer_dashboard.html')
+    requests = InternshipRequest.objects.select_related('student').filter(status='PENDING')
+    return render(request, 'accounts/lecturer_dashboard.html', {'requests': requests})
 
 
 @login_required

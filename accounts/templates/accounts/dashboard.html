@@ -5,11 +5,14 @@
 <p>Signed in as <strong>{{ user.username }}</strong> ({{ role|default:"no role assigned" }}).</p>
 <div class="card">
     {% if role == 'Student' %}
-    <div class="card-header">My Requests</div>
-    <div class="card-body">Your internship requests will appear here.</div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        My Requests
+        <a class="btn btn-sm btn-primary" href="{% url 'request-create' %}">New request</a>
+    </div>
+    {% include 'internships/_requests.html' %}
     {% elif role == 'Lecturer' %}
     <div class="card-header">Review Queue</div>
-    <div class="card-body">Requests waiting for review will appear here.</div>
+    {% include 'internships/_requests.html' with can_decide=True %}
     {% elif role == 'Admin' %}
     <div class="card-header">User Controls</div>
     <div class="card-body">
@@ -17,6 +20,7 @@
         {% if user.is_staff %}
         <a class="btn btn-primary" href="{% url 'admin:accounts_customuser_changelist' %}">Manage users</a>
         <a class="btn btn-outline-primary" href="{% url 'admin:auth_group_changelist' %}">Manage roles</a>
+        <a class="btn btn-outline-primary" href="{% url 'admin:internships_internshiprequest_changelist' %}">Manage internship requests</a>
         {% endif %}
     </div>
     {% else %}

@@ -1,0 +1,14 @@
+{% extends 'accounts/base.html' %}
+{% block title %}New internship request{% endblock %}
+{% block content %}
+<div class="card mx-auto" style="max-width: 560px">
+    <div class="card-body">
+        <h1 class="h4 mb-3">New internship request</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button class="btn btn-primary">Submit request</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

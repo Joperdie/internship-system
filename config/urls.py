@@ -6,4 +6,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', RedirectView.as_view(pattern_name='dashboard'), name='home'),
     path('', include('accounts.urls')),
+    path('', include('internships.urls')),
 ]
