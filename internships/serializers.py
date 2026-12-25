@@ -1,15 +1,30 @@
+from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
 from .models import InternshipRequest
 
 
+class StudentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = get_user_model()
+        fields = ['username', 'email', 'role']
+
+
 class InternshipRequestSerializer(serializers.ModelSerializer):
+    # Nested and read-only: the view sets the student from request.user.
+    student = StudentSerializer(read_only=True)
     student_username = serializers.ReadOnlyField(source='student.username')
 
     class Meta:
         model = InternshipRequest
         fields = ['id', 'student', 'student_username', 'company_name', 'position',
                   'start_date', 'end_date', 'status', 'created_at']
-        # 'student' is read-only because the view sets it from request.user;
-        # otherwise a POST without a student ID is rejected with 400.
-        read_only_fields = ['id', 'student', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at']
+
+    def validate(self, attrs):
+        # On PATCH, compare against the saved value of whichever date was not sent.
+        start = attrs.get('start_date', getattr(self.instance, 'start_date', None))
+        end = attrs.get('end_date', getattr(self.instance, 'end_date', None))
+        if start and end and start >= end:
+            raise serializers.ValidationError({'start_date': 'start_date must be earlier than end_date.'})
+        return attrs

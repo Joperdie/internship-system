@@ -63,3 +63,25 @@ class ApiTests(TestCase):
         item = self.client.post(self.url, self.payload).json()
         self.client.force_login(make_user('other', 'Student'))
         self.assertEqual(self.client.delete(f"{self.url}{item['id']}/").status_code, 403)
+
+    def test_nested_student(self):
+        self.client.force_login(make_user('student', 'Student'))
+        item = self.client.post(self.url, self.payload).json()
+        self.assertEqual(item['student'], {'username': 'student', 'email': 'student@example.com', 'role': 'Student'})
+
+    def test_status_filter(self):
+        student = make_user('student', 'Student')
+        for company, status in (('A', 'PENDING'), ('B', 'APPROVED')):
+            InternshipRequest.objects.create(student=student, company_name=company, position='Dev',
+                                             status=status, **DATES)
+        items = self.client.get(self.url, {'status': 'APPROVED'}).json()
+        self.assertEqual([item['company_name'] for item in items], ['B'])
+
+    def test_start_date_must_be_before_end_date(self):
+        self.client.force_login(make_user('student', 'Student'))
+        same_day = {**self.payload, 'end_date': self.payload['start_date']}
+        self.assertEqual(self.client.post(self.url, same_day).status_code, 400)
+        item = self.client.post(self.url, self.payload).json()
+        patched = self.client.patch(f"{self.url}{item['id']}/", {'end_date': '2026-01-01'},
+                                    content_type='application/json')
+        self.assertEqual(patched.status_code, 400)
