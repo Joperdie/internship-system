@@ -38,3 +38,8 @@ def lecturer_dashboard(request):
     if not (request.user.groups.filter(name='Lecturer').exists() or request.user.is_superuser):
         raise PermissionDenied  # Triggers 403 Forbidden Response
     return render(request, 'accounts/lecturer_dashboard.html')
+
+
+@login_required
+def profile(request):
+    return render(request, 'accounts/profile.html')

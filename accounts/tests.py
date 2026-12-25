@@ -24,3 +24,8 @@ class AuthTests(TestCase):
         self.assertEqual(self.client.get('/lecturer/').status_code, 403)
         self.client.force_login(self.user('lecturer', 'Lecturer'))
         self.assertEqual(self.client.get('/lecturer/').status_code, 200)
+
+    def test_profile_requires_login(self):
+        self.assertRedirects(self.client.get('/profile/'), '/login/?next=/profile/')
+        self.client.force_login(self.user('sam', 'Student'))
+        self.assertContains(self.client.get('/profile/'), 'Student')
