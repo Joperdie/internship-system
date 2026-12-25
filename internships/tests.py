@@ -37,3 +37,29 @@ class RequestPageTests(TestCase):
                                          position='Dev', **DATES)
         self.client.force_login(self.student)
         self.assertNotContains(self.client.get('/dashboard/'), 'Secret Co')
+
+
+class ApiTests(TestCase):
+    url = '/api/v1/internships/'
+    payload = {'company_name': 'Acme', 'position': 'Dev', **DATES}
+
+    def test_crud_cycle(self):
+        self.assertEqual(self.client.get(self.url).json(), [])
+        self.client.force_login(make_user('student', 'Student'))
+        created = self.client.post(self.url, self.payload, content_type='application/json')
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.json()['student_username'], 'student')
+        detail = f"{self.url}{created.json()['id']}/"
+        self.assertEqual(self.client.get(detail).status_code, 200)
+        updated = self.client.put(detail, {**self.payload, 'position': 'QA'}, content_type='application/json')
+        self.assertEqual((updated.status_code, updated.json()['position']), (200, 'QA'))
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+
+    def test_invalid_and_forbidden_writes(self):
+        self.assertEqual(self.client.post(self.url, self.payload).status_code, 403)
+        self.client.force_login(make_user('student', 'Student'))
+        self.assertEqual(self.client.post(self.url, {}).status_code, 400)
+        item = self.client.post(self.url, self.payload).json()
+        self.client.force_login(make_user('other', 'Student'))
+        self.assertEqual(self.client.delete(f"{self.url}{item['id']}/").status_code, 403)
