@@ -29,3 +29,11 @@ class AuthTests(TestCase):
         self.assertRedirects(self.client.get('/profile/'), '/login/?next=/profile/')
         self.client.force_login(self.user('sam', 'Student'))
         self.assertContains(self.client.get('/profile/'), 'Student')
+
+    def test_register_then_login(self):
+        data = {'username': 'newbie', 'email': 'n@example.com', 'student_id': 'S1', 'faculty': 'IT',
+                'password1': 'a-Long-pass-99', 'password2': 'a-Long-pass-99'}
+        self.assertRedirects(self.client.post('/register/', data), '/login/')
+        user = get_user_model().objects.get(username='newbie')
+        self.assertEqual((user.student_id, user.faculty, user.role), ('S1', 'IT', 'Student'))
+        self.assertTrue(self.client.login(username='newbie', password='a-Long-pass-99'))
