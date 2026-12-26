@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # 3rd Party Packages
     "rest_framework",
+    "django_filters",
     # Local Applications
     "accounts",
     "internships",

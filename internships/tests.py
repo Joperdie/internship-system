@@ -157,3 +157,14 @@ class ApiTests(APITestCase):
     def test_cannot_use_another_students_profile(self):
         other = make_student('other', 'S2')
         self.assertEqual(self.create(student=other.pk).status_code, 400)
+
+    def test_filter_and_search(self):
+        self.create()
+        self.create(company_name='DataWorks')
+        InternshipRequest.objects.filter(company_name='DataWorks').update(status='APPROVED')
+
+        def companies(**params):
+            return [item['company_name'] for item in self.client.get(self.url, params).data]
+        self.assertEqual(companies(status='APPROVED'), ['DataWorks'])
+        self.assertEqual(companies(search='techcorp'), ['TechCorp'])
+        self.assertEqual(companies(search='techcorp', status='APPROVED'), [])
