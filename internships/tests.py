@@ -4,6 +4,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
+from rest_framework.test import APITestCase
+
 from .models import InternshipRequest, StudentProfile
 
 DATES = {'start_date': '2027-01-10', 'end_date': '2027-04-10'}
@@ -68,3 +70,65 @@ class MigrationTests(TransactionTestCase):
         profile = StudentProfile.objects.get()
         self.assertEqual((profile.student_id, profile.user.username), ('OLD1', 'old'))
         self.assertEqual(profile.internship_requests.count(), 2)
+
+
+class ApiTests(APITestCase):
+    url = '/api/v1/requests/'
+
+    def setUp(self):
+        self.student = make_student('student', 'S1')
+        self.lecturer = make_user('lecturer', 'Lecturer')
+        self.payload = {'student': self.student.pk, 'company_name': 'TechCorp', 'position': 'Dev', **DATES}
+        self.client.force_authenticate(self.student.user)
+
+    def create(self, **changes):
+        return self.client.post(self.url, {**self.payload, **changes}, format='json')
+
+    def test_crud_cycle(self):
+        created = self.create()
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data['student_detail']['student_id'], 'S1')
+        self.assertEqual(created.data['status'], 'PENDING')
+        detail = f"{self.url}{created.data['id']}/"
+        self.assertEqual(self.client.get(detail).status_code, 200)
+        self.assertEqual(self.client.put(detail, {**self.payload, 'position': 'QA'}, format='json').data['position'], 'QA')
+        self.assertEqual(self.client.patch(detail, {'position': 'PM'}, format='json').data['position'], 'PM')
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+
+    def test_end_date_must_be_after_start_date(self):
+        response = self.create(end_date=DATES['start_date'])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('end_date', response.data)
+        detail = f"{self.url}{self.create().data['id']}/"
+        self.assertEqual(self.client.patch(detail, {'end_date': '2020-01-01'}, format='json').status_code, 400)
+
+    def test_status_cannot_be_set_by_client(self):
+        self.assertEqual(self.create(status='APPROVED').data['status'], 'PENDING')
+
+    def test_only_reviewers_approve_and_reject(self):
+        detail = f"{self.url}{self.create().data['id']}/"
+        self.assertEqual(self.client.post(detail + 'approve/').status_code, 403)
+        self.client.force_authenticate(self.lecturer)
+        response = self.client.post(detail + 'approve/')
+        self.assertEqual((response.status_code, response.data['data']['status']), (200, 'APPROVED'))
+        self.assertEqual(self.client.post(detail + 'reject/').data['data']['status'], 'REJECTED')
+
+    def test_list_has_no_n_plus_one(self):
+        for company in 'ABC':
+            self.create(company_name=company)
+        with self.assertNumQueries(1):
+            self.assertEqual(len(self.client.get(self.url).data), 3)
+
+    def test_student_profile_create(self):
+        new = make_user('new', 'Student')
+        self.client.force_authenticate(new)
+        data = {'student_id': 'S9', 'gpa': '1.99', 'major': 'IT'}
+        self.assertEqual(self.client.post('/api/v1/students/', data).status_code, 400)
+        self.assertEqual(self.client.post('/api/v1/students/', {**data, 'gpa': '2.00'}).status_code, 201)
+        self.assertEqual(new.student_profile.student_id, 'S9')
+        self.assertEqual(self.client.post('/api/v1/students/', {**data, 'student_id': 'S10'}).status_code, 400)
+
+    def test_login_required(self):
+        self.client.force_authenticate(None)
+        self.assertIn(self.client.get(self.url).status_code, (401, 403))
