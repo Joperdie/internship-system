@@ -3,7 +3,7 @@
     <tbody>
     {% for item in requests %}
     <tr>
-        <td>{{ item.student.username }}</td>
+        <td>{{ item.student.user.username }}</td>
         <td>{{ item.company_name }}</td>
         <td>{{ item.position }}</td>
         <td>{{ item.start_date }} to {{ item.end_date }}</td>

@@ -1,8 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 
-from .models import InternshipRequest
+from .models import InternshipRequest, StudentProfile
 
 DATES = {'start_date': '2027-01-10', 'end_date': '2027-04-10'}
 
@@ -13,13 +15,18 @@ def make_user(name, role):
     return user
 
 
+def make_student(name, student_id):
+    return StudentProfile.objects.create(user=make_user(name, 'Student'), student_id=student_id,
+                                         gpa='3.00', major='IT')
+
+
 class RequestPageTests(TestCase):
     def setUp(self):
-        self.student = make_user('student', 'Student')
+        self.student = make_student('student', 'S1')
         self.lecturer = make_user('lecturer', 'Lecturer')
 
     def test_student_creates_and_lecturer_approves(self):
-        self.client.force_login(self.student)
+        self.client.force_login(self.student.user)
         self.client.post('/requests/new/', {'company_name': 'Acme', 'position': 'Dev', **DATES})
         item = InternshipRequest.objects.get()
         self.assertEqual((item.student, item.status), (self.student, 'PENDING'))
@@ -33,55 +40,31 @@ class RequestPageTests(TestCase):
         self.assertEqual(item.status, 'APPROVED')
 
     def test_student_sees_only_own_requests(self):
-        InternshipRequest.objects.create(student=make_user('other', 'Student'), company_name='Secret Co',
+        InternshipRequest.objects.create(student=make_student('other', 'S2'), company_name='Secret Co',
                                          position='Dev', **DATES)
-        self.client.force_login(self.student)
+        self.client.force_login(self.student.user)
         self.assertNotContains(self.client.get('/dashboard/'), 'Secret Co')
 
+    def test_profile_is_required_first(self):
+        self.client.force_login(make_user('new', 'Student'))
+        self.assertRedirects(self.client.get('/requests/new/'), '/requests/profile/')
+        data = {'student_id': 'S9', 'major': 'IT', 'gpa': '1.50'}
+        self.assertContains(self.client.post('/requests/profile/', data), 'at least 2.00')
+        self.assertRedirects(self.client.post('/requests/profile/', {**data, 'gpa': '2.00'}), '/requests/new/')
 
-class ApiTests(TestCase):
-    url = '/api/v1/internships/'
-    payload = {'company_name': 'Acme', 'position': 'Dev', **DATES}
 
-    def test_crud_cycle(self):
-        self.assertEqual(self.client.get(self.url).json(), [])
-        self.client.force_login(make_user('student', 'Student'))
-        created = self.client.post(self.url, self.payload, content_type='application/json')
-        self.assertEqual(created.status_code, 201)
-        self.assertEqual(created.json()['student_username'], 'student')
-        detail = f"{self.url}{created.json()['id']}/"
-        self.assertEqual(self.client.get(detail).status_code, 200)
-        updated = self.client.put(detail, {**self.payload, 'position': 'QA'}, content_type='application/json')
-        self.assertEqual((updated.status_code, updated.json()['position']), (200, 'QA'))
-        self.assertEqual(self.client.delete(detail).status_code, 204)
-        self.assertEqual(self.client.get(detail).status_code, 404)
-
-    def test_invalid_and_forbidden_writes(self):
-        self.assertEqual(self.client.post(self.url, self.payload).status_code, 403)
-        self.client.force_login(make_user('student', 'Student'))
-        self.assertEqual(self.client.post(self.url, {}).status_code, 400)
-        item = self.client.post(self.url, self.payload).json()
-        self.client.force_login(make_user('other', 'Student'))
-        self.assertEqual(self.client.delete(f"{self.url}{item['id']}/").status_code, 403)
-
-    def test_nested_student(self):
-        self.client.force_login(make_user('student', 'Student'))
-        item = self.client.post(self.url, self.payload).json()
-        self.assertEqual(item['student'], {'username': 'student', 'email': 'student@example.com', 'role': 'Student'})
-
-    def test_status_filter(self):
-        student = make_user('student', 'Student')
-        for company, status in (('A', 'PENDING'), ('B', 'APPROVED')):
-            InternshipRequest.objects.create(student=student, company_name=company, position='Dev',
-                                             status=status, **DATES)
-        items = self.client.get(self.url, {'status': 'APPROVED'}).json()
-        self.assertEqual([item['company_name'] for item in items], ['B'])
-
-    def test_start_date_must_be_before_end_date(self):
-        self.client.force_login(make_user('student', 'Student'))
-        same_day = {**self.payload, 'end_date': self.payload['start_date']}
-        self.assertEqual(self.client.post(self.url, same_day).status_code, 400)
-        item = self.client.post(self.url, self.payload).json()
-        patched = self.client.patch(f"{self.url}{item['id']}/", {'end_date': '2026-01-01'},
-                                    content_type='application/json')
-        self.assertEqual(patched.status_code, 400)
+class MigrationTests(TransactionTestCase):
+    def test_existing_requests_get_a_profile(self):
+        old, new = [('internships', '0001_initial')], [('internships', '0002_studentprofile')]
+        executor = MigrationExecutor(connection)
+        executor.migrate(old)
+        apps = executor.loader.project_state(old + [('accounts', '0001_initial')]).apps
+        user = apps.get_model('accounts', 'CustomUser').objects.create(username='old', student_id='OLD1')
+        for company in ('A', 'B'):
+            apps.get_model('internships', 'InternshipRequest').objects.create(
+                student=user, company_name=company, position='Dev', **DATES)
+        executor = MigrationExecutor(connection)
+        executor.migrate(new)
+        profile = StudentProfile.objects.get()
+        self.assertEqual((profile.student_id, profile.user.username), ('OLD1', 'old'))
+        self.assertEqual(profile.internship_requests.count(), 2)

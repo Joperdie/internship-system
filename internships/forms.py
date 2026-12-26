@@ -1,6 +1,18 @@
 from django import forms
 
-from .models import InternshipRequest
+from .models import InternshipRequest, StudentProfile
+
+
+class StudentProfileForm(forms.ModelForm):
+    class Meta:
+        model = StudentProfile
+        fields = ('student_id', 'major', 'gpa')
+
+    def clean_gpa(self):
+        gpa = self.cleaned_data['gpa']
+        if gpa < 2:
+            raise forms.ValidationError("GPA must be at least 2.00 to apply for an internship.")
+        return gpa
 
 
 class InternshipRequestForm(forms.ModelForm):

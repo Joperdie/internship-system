@@ -48,9 +48,9 @@ def user_logout(request):
 def dashboard(request):
     role = request.user.role
     context = {'role': role}
-    requests = InternshipRequest.objects.select_related('student')
+    requests = InternshipRequest.objects.select_related('student__user')
     if role == 'Student':
-        context['requests'] = requests.filter(student=request.user)
+        context['requests'] = requests.filter(student__user=request.user)
     elif role == 'Lecturer':
         context['requests'] = requests.filter(status='PENDING')
     elif role == 'Admin':
@@ -63,7 +63,7 @@ def lecturer_dashboard(request):
     # Check if user belongs to 'Lecturer' group or is superuser
     if not (request.user.groups.filter(name='Lecturer').exists() or request.user.is_superuser):
         raise PermissionDenied  # Triggers 403 Forbidden Response
-    requests = InternshipRequest.objects.select_related('student').filter(status='PENDING')
+    requests = InternshipRequest.objects.select_related('student__user').filter(status='PENDING')
     return render(request, 'accounts/lecturer_dashboard.html', {'requests': requests})
 
 
