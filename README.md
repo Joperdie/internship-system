@@ -3,7 +3,7 @@
 DTI412 Special Topic in Application Development - Lab 05 (authentication, RBAC, secrets),
 Lab 06 (REST API with Django REST Framework) and Lab 07 (ViewSets and routers).
 
-The code as submitted for Lab 06 is at the [`lab06` tag](../../tree/lab06).
+The code as submitted for Lab 06 is in [commit 9f61e19](../../tree/9f61e19).
 
 ## Setup
 
