@@ -168,3 +168,16 @@ class ApiTests(APITestCase):
         self.assertEqual(companies(status='APPROVED'), ['DataWorks'])
         self.assertEqual(companies(search='techcorp'), ['TechCorp'])
         self.assertEqual(companies(search='techcorp', status='APPROVED'), [])
+
+    def test_students_edit_only_their_own_records(self):
+        detail = f"{self.url}{self.create().data['id']}/"
+        profile = f'/api/v1/students/{self.student.pk}/'
+        for user in (make_student('other', 'S2').user, self.lecturer):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.client.get(detail).status_code, 200)
+            self.assertEqual(self.client.patch(detail, {'position': 'X'}).status_code, 403)
+            self.assertEqual(self.client.delete(detail).status_code, 403)
+            self.assertEqual(self.client.patch(profile, {'major': 'X'}).status_code, 403)
+        self.assertEqual(self.create().status_code, 403)  # still the lecturer
+        self.client.force_authenticate(make_user('boss', 'Admin'))
+        self.assertEqual(self.client.patch(detail, {'position': 'X'}).status_code, 200)

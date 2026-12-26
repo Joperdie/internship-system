@@ -3,18 +3,17 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import SearchFilter
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import InternshipRequest, StudentProfile
-from .permissions import IsReviewer
+from .permissions import IsReviewer, IsStudentOrReadOnly
 from .serializers import InternshipRequestSerializer, StudentProfileSerializer
 
 
 class StudentProfileViewSet(viewsets.ModelViewSet):
     queryset = StudentProfile.objects.select_related('user')
     serializer_class = StudentProfileSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsStudentOrReadOnly]
 
     def perform_create(self, serializer):
         # A profile always belongs to the logged-in user, who can have only one.
@@ -26,7 +25,7 @@ class StudentProfileViewSet(viewsets.ModelViewSet):
 class InternshipRequestViewSet(viewsets.ModelViewSet):
     queryset = InternshipRequest.objects.select_related('student__user')
     serializer_class = InternshipRequestSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsStudentOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter]
     filterset_fields = ['status']           # ?status=APPROVED
     search_fields = ['company_name']        # ?search=TechCorp
