@@ -1,7 +1,9 @@
 # Smart Internship Management System
 
-DTI412 Special Topic in Application Development - Lab 05 (authentication, RBAC, secrets)
-and Lab 06 (REST API with Django REST Framework).
+DTI412 Special Topic in Application Development - Lab 05 (authentication, RBAC, secrets),
+Lab 06 (REST API with Django REST Framework) and Lab 07 (ViewSets and routers).
+
+The code as submitted for Lab 06 is at the [`lab06` tag](../../tree/lab06).
 
 ## Setup
 
@@ -18,15 +20,21 @@ python manage.py runserver
 
 Run the tests with `python manage.py test`.
 
-## REST API (Lab 06)
+## REST API (Lab 07)
 
-| Method | URL | Success |
+`DefaultRouter` generates these URLs. All of them need a login (session or HTTP Basic).
+
+| Method | URL | Purpose |
 | --- | --- | --- |
-| GET, POST | `/api/v1/internships/` | 200, 201 |
-| GET, PUT, PATCH, DELETE | `/api/v1/internships/<id>/` | 200, 200, 200, 204 |
+| GET, POST | `/api/v1/students/` | List or create student profiles |
+| GET, PUT, PATCH, DELETE | `/api/v1/students/<id>/` | One profile |
+| GET, POST | `/api/v1/requests/` | List or create internship requests |
+| GET, PUT, PATCH, DELETE | `/api/v1/requests/<id>/` | One request |
+| POST | `/api/v1/requests/<id>/approve/`, `/reject/` | Lecturers and admins only |
 
-Reading is open, as in the lab handout. Writing needs a login (session or HTTP Basic), and only the
-owning student or an Admin can change a request.
+- **Filter and search:** `/api/v1/requests/?status=APPROVED&search=TechCorp`
+- **Permissions:** students create and edit only their own records, admins can edit all, everyone else can only read.
+- **Nested profile:** send `student_detail` with a request to create or update your own student profile.
 
-Import `postman/internship-api.postman_collection.json` into Postman and set the collection variables
-`username` and `password` to a local account.
+Import `postman/internship-api.postman_collection.json` into Postman and set the `password` collection
+variable to the one you used with `seed_demo`.
