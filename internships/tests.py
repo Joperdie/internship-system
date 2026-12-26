@@ -132,3 +132,28 @@ class ApiTests(APITestCase):
     def test_login_required(self):
         self.client.force_authenticate(None)
         self.assertIn(self.client.get(self.url).status_code, (401, 403))
+
+    def test_nested_detail_creates_profile(self):
+        new = make_user('new', 'Student')
+        self.client.force_authenticate(new)
+        payload = {'company_name': 'TechCorp', 'position': 'Dev', **DATES}
+        self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 400)
+        payload['student_detail'] = {'student_id': 'S1', 'gpa': '3.10', 'major': 'IT'}
+        taken = self.client.post(self.url, payload, format='json')
+        self.assertEqual((taken.status_code, list(taken.data)), (400, ['student_detail']))
+        payload['student_detail']['student_id'] = 'S7'
+        self.assertEqual(self.client.post(self.url, payload, format='json').status_code, 201)
+        self.assertEqual(new.student_profile.internship_requests.count(), 1)
+
+    def test_nested_detail_updates_profile(self):
+        detail = f"{self.url}{self.create().data['id']}/"
+        response = self.client.patch(detail, {'student_detail': {'student_id': 'S1', 'gpa': '3.90'}}, format='json')
+        self.assertEqual((response.status_code, response.data['student_detail']['gpa']), (200, '3.90'))
+        self.student.refresh_from_db()
+        self.assertEqual((str(self.student.gpa), self.student.major), ('3.90', 'IT'))
+        low = self.client.patch(detail, {'student_detail': {'gpa': '1.00'}}, format='json')
+        self.assertEqual(low.status_code, 400)
+
+    def test_cannot_use_another_students_profile(self):
+        other = make_student('other', 'S2')
+        self.assertEqual(self.create(student=other.pk).status_code, 400)
